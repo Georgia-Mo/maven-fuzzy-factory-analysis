@@ -16,16 +16,10 @@ I used **PostgreSQL, Python and Power BI** to study how traffic and revenue chan
 
 **April 2012 – February 2015 · 455,909 sessions · 35 complete months**
 
-![Growth & Acquisition](images/images01_growth_acquisition.png)
+![Growth & Acquisition](images/growth_acquisition.png)
 
 On the Overview page, select sessions, revenue, conversion rate, average order value or revenue per session. Select a channel to see how that metric changed over time. The sparklines use a shared scale for each metric. Gaps in Paid Social indicate months with no recorded sessions.
 
-<details>
-<summary>See the interactive metric and channel selection</summary>
-
-![Interactive Growth & Acquisition](images/gif01_growth_acquisition_interactive.gif)
-
-</details>
 
 #### How did the business grow?
 
@@ -56,7 +50,7 @@ The Overview page excludes March 2012 and March 2015 because both months are inc
 
 **19 March 2012 – 19 March 2015 · 472,871 sessions · 394,318 users**
 
-![Funnel & Device](images/images02_funnel_device.png)
+![Funnel & Device](images/funnel_device.png)
 
 I reconstructed each session in chronological order, from landing through product listing, product detail, cart, shipping, billing and purchase. The full funnel shows the share of starting sessions that reached each stage. The step view uses only sessions that entered that step as the denominator.
 
@@ -78,7 +72,7 @@ The [device notebook](python/01_device_gee_analysis.ipynb) also compares observe
 
 ### 3. Landing page A/B test
 
-![A/B Test](images/images03_ab_test.png)
+![A/B Test](images/ab_test.png)
 
 **19 June – 29 July 2012 · 41 days of overlapping campaign traffic**
 
@@ -169,10 +163,9 @@ maven-fuzzy-factory-analysis/
 │       └── device_funnel.json
 │
 └── images/
-    ├── gif01_growth_acquisition_interactive.gif
-    ├── images01_growth_acquisition.png
-    ├── images02_funnel_device.png
-    └── images03_ab_test.png
+    ├── growth_acquisition.png
+    ├── funnel_device.png
+    └── ab_test.png
 ```
 
 ## Limitations and next steps

@@ -1,0 +1,3363 @@
+{
+  "$schema": "https://vega.github.io/schema/vega/v5.json",
+  "description": "Maven Fuzzy Factory | Funnel & Device. Use analytics funnel_stages fields stage, device_type and sessions. Use the original full population for the reported adjusted odds ratio. Designed for 1848 by 621. Dynamic step notes use the combined mobile and desktop counts for overall drop-off and absolute device gaps for ranking. Overall is the combined step rate weighted by entering sessions. The full funnel footer uses all starting sessions.",
+  "padding": 0,
+  "autosize": {
+    "type": "none",
+    "contains": "padding"
+  },
+  "background": "#F5F5F5",
+  "signals": [
+    {
+      "name": "k",
+      "update": "max(0.01,min(width/1848,height/621))"
+    },
+    {
+      "name": "ox",
+      "update": "(width-1848*k)/2"
+    },
+    {
+      "name": "oy",
+      "update": "(height-621*k)/2"
+    },
+    {
+      "name": "full",
+      "value": true,
+      "on": [
+        {
+          "events": "@fullTab:click",
+          "update": "true"
+        },
+        {
+          "events": "@rateTab:click",
+          "update": "false"
+        }
+      ]
+    },
+    {
+      "name": "pick",
+      "value": 2,
+      "on": [
+        {
+          "events": "@rowHit:click",
+          "update": "datum.ix"
+        }
+      ]
+    },
+    {
+      "name": "labels",
+      "update": "[\"Landing\", \"Products\", \"Product detail\", \"Cart\", \"Shipping\", \"Billing\", \"Purchase\"]"
+    },
+    {
+      "name": "ok",
+      "update": "length(data('valid'))===7"
+    },
+    {
+      "name": "original",
+      "update": "ok && data('stages')[0].mStart===145844 && data('stages')[0].dStart===327027"
+    },
+    {
+      "name": "overIx",
+      "value": -1,
+      "on": [
+        {
+          "events": "@rowHit:mouseover",
+          "update": "datum.ix"
+        },
+        {
+          "events": "@rowHit:mouseout",
+          "update": "-1"
+        },
+        {
+          "events": "view:mouseleave",
+          "update": "-1"
+        },
+        {
+          "events": "@rowHit:click",
+          "update": "-1"
+        }
+      ]
+    },
+    {
+      "name": "started",
+      "update": "ok?data('purchaseRow')[0].mStart+data('purchaseRow')[0].dStart:0"
+    },
+    {
+      "name": "orders",
+      "update": "ok?data('purchaseRow')[0].mobile+data('purchaseRow')[0].desktop:0"
+    }
+  ],
+  "data": [
+    {
+      "name": "dataset"
+    },
+    {
+      "name": "stages",
+      "source": "dataset",
+      "transform": [
+        {
+          "type": "formula",
+          "as": "label",
+          "expr": "trim(replace(lower(trim(toString(datum.stage))),/^[0-9._ )-]+/,''))"
+        },
+        {
+          "type": "formula",
+          "as": "dev",
+          "expr": "lower(trim(toString(datum.device_type)))"
+        },
+        {
+          "type": "formula",
+          "as": "ix",
+          "expr": "test(/landing|entry|home|start|lander/,datum.label) ? 0 : test(/detail|pdp|individual|single|product page|view product$|^product$/,datum.label) ? 2 : test(/products|list|catalog/,datum.label) ? 1 : test(/cart|basket/,datum.label) ? 3 : test(/ship|deliver/,datum.label) ? 4 : test(/bill|payment/,datum.label) ? 5 : test(/purchase|order|thank|complete|sale/,datum.label) ? 6 : -1"
+        },
+        {
+          "type": "formula",
+          "as": "n",
+          "expr": "toNumber(isValid(datum.sessions)?datum.sessions:datum['Sum of sessions'])"
+        },
+        {
+          "type": "filter",
+          "expr": "datum.ix>=0 && isValid(datum.n) && (datum.dev==='mobile' || datum.dev==='desktop')"
+        },
+        {
+          "type": "pivot",
+          "field": "dev",
+          "value": "n",
+          "groupby": [
+            "ix"
+          ],
+          "op": "sum"
+        },
+        {
+          "type": "window",
+          "sort": {
+            "field": "ix",
+            "order": "ascending"
+          },
+          "ops": [
+            "lag",
+            "lag",
+            "first_value",
+            "first_value"
+          ],
+          "fields": [
+            "mobile",
+            "desktop",
+            "mobile",
+            "desktop"
+          ],
+          "as": [
+            "m0",
+            "d0",
+            "mStart",
+            "dStart"
+          ]
+        },
+        {
+          "type": "formula",
+          "as": "m",
+          "expr": "datum.mobile/datum.mStart"
+        },
+        {
+          "type": "formula",
+          "as": "d",
+          "expr": "datum.desktop/datum.dStart"
+        },
+        {
+          "type": "formula",
+          "as": "mr",
+          "expr": "datum.ix?datum.mobile/datum.m0:1"
+        },
+        {
+          "type": "formula",
+          "as": "dr",
+          "expr": "datum.ix?datum.desktop/datum.d0:1"
+        },
+        {
+          "type": "formula",
+          "as": "gap",
+          "expr": "100*(datum.dr-datum.mr)"
+        },
+        {
+          "type": "formula",
+          "as": "title",
+          "expr": "datum.ix? labels[datum.ix-1]+' → '+labels[datum.ix]:labels[0]"
+        },
+        {
+          "type": "formula",
+          "as": "cy",
+          "expr": "full? 195+56*datum.ix : 200+66*(datum.ix-1)"
+        }
+      ]
+    },
+    {
+      "name": "valid",
+      "source": "stages",
+      "transform": [
+        {
+          "type": "filter",
+          "expr": "isValid(datum.mobile) && isValid(datum.desktop) && datum.mobile>=0 && datum.desktop>=0 && datum.mStart>0 && datum.dStart>0 && (!datum.ix || (datum.mobile<=datum.m0 && datum.desktop<=datum.d0 && datum.m0>0 && datum.d0>0))"
+        }
+      ]
+    },
+    {
+      "name": "steps",
+      "source": "valid",
+      "transform": [
+        {
+          "type": "filter",
+          "expr": "datum.ix>0"
+        },
+        {
+          "type": "formula",
+          "expr": "datum.m0+datum.d0-datum.mobile-datum.desktop",
+          "as": "loss"
+        },
+        {
+          "type": "formula",
+          "expr": "datum.loss/(datum.m0+datum.d0)",
+          "as": "overall"
+        },
+        {
+          "type": "formula",
+          "expr": "abs(datum.gap)",
+          "as": "dist"
+        },
+        {
+          "type": "joinaggregate",
+          "ops": [
+            "sum",
+            "max",
+            "min",
+            "max",
+            "min",
+            "max"
+          ],
+          "fields": [
+            "loss",
+            "overall",
+            "overall",
+            "dist",
+            "dist",
+            "loss"
+          ],
+          "as": [
+            "totalLoss",
+            "maxRate",
+            "minRate",
+            "maxGap",
+            "minGap",
+            "maxLoss"
+          ]
+        },
+        {
+          "type": "window",
+          "sort": {
+            "field": "dist",
+            "order": "descending"
+          },
+          "ops": [
+            "rank"
+          ],
+          "fields": [
+            null
+          ],
+          "as": [
+            "gapRank"
+          ]
+        },
+        {
+          "type": "window",
+          "sort": {
+            "field": "ix",
+            "order": "ascending"
+          },
+          "ops": [
+            "lag"
+          ],
+          "fields": [
+            "overall"
+          ],
+          "as": [
+            "prevRate"
+          ]
+        },
+        {
+          "type": "window",
+          "sort": {
+            "field": "ix",
+            "order": "ascending"
+          },
+          "ops": [
+            "lag"
+          ],
+          "fields": [
+            "dist"
+          ],
+          "as": [
+            "prevGap"
+          ]
+        },
+        {
+          "type": "collect",
+          "sort": {
+            "field": "ix",
+            "order": "ascending"
+          }
+        },
+        {
+          "type": "formula",
+          "expr": "datum.loss===datum.maxLoss?'Most drop-offs':datum.dist===datum.maxGap?'Largest gap between devices':datum.overall===datum.maxRate?'Highest drop-off rate':datum.gapRank===2?'Second-largest gap between devices':''",
+          "as": "headline"
+        },
+        {
+          "type": "formula",
+          "expr": "(datum.ix===1 && datum.totalLoss>0) ? ('Of all sessions that ended without a purchase,') : (datum.ix===2 && datum.dr<1 && (1-datum.mr)/(1-datum.dr)>2) ? ('The drop-off rate on mobile was more than double') : (datum.ix===3 && datum.overall===datum.maxRate && datum.dist===datum.minGap) ? ('This step had the highest overall drop-off rate ('+format(datum.overall,'.1%')+') and') : (datum.ix===4 && datum.dist>datum.prevGap) ? ('The gap between devices was '+format(datum.dist,'.1f')+' percentage points,') : (datum.ix===5 && datum.gapRank===2 && datum.overall===datum.minRate) ? ('Drop-off was lowest here ('+format(datum.overall,'.1%')+'), yet the gap between') : (datum.ix===6) ? ('The drop-off rate '+(datum.prevRate>0 && datum.overall/datum.prevRate>=1.9 && datum.overall/datum.prevRate<2?'nearly doubled, from ':datum.overall>datum.prevRate?'rose from ':datum.overall<datum.prevRate?'fell from ':'went from ')+format(datum.prevRate,'.1%')) : format(datum.loss,',.0f')+' of the '+format(datum.m0+datum.d0,',.0f')+' sessions that entered this step'",
+          "as": "line1"
+        },
+        {
+          "type": "formula",
+          "expr": "(datum.ix===1 && datum.totalLoss>0) ? (format(datum.loss/datum.totalLoss,'.1%')+' never reached the product listing page.') : (datum.ix===2 && datum.dr<1 && (1-datum.mr)/(1-datum.dr)>2) ? ('the desktop rate, a gap of '+format(datum.dist,'.1f')+' percentage points.') : (datum.ix===3 && datum.overall===datum.maxRate && datum.dist===datum.minGap) ? ('the smallest gap between devices ('+format(datum.dist,'.1f')+' percentage points).') : (datum.ix===4 && datum.dist>datum.prevGap) ? ('up from '+format(datum.prevGap,'.1f')+' at the previous step.') : (datum.ix===5 && datum.gapRank===2 && datum.overall===datum.minRate) ? ('devices was the second largest ('+format(datum.dist,'.1f')+' percentage points).') : (datum.ix===6) ? ('at shipping to '+format(datum.overall,'.1%')+' at billing.') : 'did not reach the next stage ('+format(datum.overall,'.1%')+').'",
+          "as": "line2"
+        }
+      ]
+    },
+    {
+      "name": "selected",
+      "source": "steps",
+      "transform": [
+        {
+          "type": "filter",
+          "expr": "datum.ix===pick"
+        }
+      ]
+    },
+    {
+      "name": "displayed",
+      "source": "valid",
+      "transform": [
+        {
+          "type": "filter",
+          "expr": "full || datum.ix>0"
+        }
+      ]
+    },
+    {
+      "name": "overview",
+      "source": "displayed",
+      "transform": [
+        {
+          "type": "filter",
+          "expr": "full"
+        }
+      ]
+    },
+    {
+      "name": "detail",
+      "source": "steps",
+      "transform": [
+        {
+          "type": "filter",
+          "expr": "!full"
+        }
+      ]
+    },
+    {
+      "name": "purchaseRow",
+      "source": "steps",
+      "transform": [
+        {
+          "type": "filter",
+          "expr": "datum.ix===6"
+        }
+      ]
+    }
+  ],
+  "marks": [
+    {
+      "type": "rect",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*(1)"
+          },
+          "y": {
+            "signal": "oy+k*(1)"
+          },
+          "width": {
+            "signal": "k*(1142)"
+          },
+          "height": {
+            "signal": "k*(619)"
+          },
+          "fill": {
+            "value": "white"
+          },
+          "cornerRadius": {
+            "signal": "k*10"
+          },
+          "stroke": {
+            "value": "#dfe6e3"
+          },
+          "strokeWidth": {
+            "signal": "k"
+          }
+        }
+      }
+    },
+    {
+      "type": "rect",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*(1173)"
+          },
+          "y": {
+            "signal": "oy+k*(1)"
+          },
+          "width": {
+            "signal": "k*(674)"
+          },
+          "height": {
+            "signal": "k*(352)"
+          },
+          "fill": {
+            "value": "white"
+          },
+          "cornerRadius": {
+            "signal": "k*10"
+          },
+          "stroke": {
+            "value": "#dfe6e3"
+          },
+          "strokeWidth": {
+            "signal": "k"
+          }
+        }
+      }
+    },
+    {
+      "type": "rect",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*(1173)"
+          },
+          "y": {
+            "signal": "oy+k*(371)"
+          },
+          "width": {
+            "signal": "k*(674)"
+          },
+          "height": {
+            "signal": "k*(249)"
+          },
+          "fill": {
+            "value": "white"
+          },
+          "cornerRadius": {
+            "signal": "k*10"
+          },
+          "stroke": {
+            "value": "#dfe6e3"
+          },
+          "strokeWidth": {
+            "signal": "k"
+          }
+        }
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*(27)"
+          },
+          "y": {
+            "signal": "oy+k*(45)"
+          },
+          "text": {
+            "signal": "full?'Sessions by stage':'Conversion at each step'"
+          },
+          "font": {
+            "value": "'Segoe UI', Arial, sans-serif"
+          },
+          "fontSize": {
+            "signal": "k*31"
+          },
+          "fontWeight": {
+            "value": "bold"
+          },
+          "fill": {
+            "value": "#29333d"
+          },
+          "align": {
+            "value": "left"
+          },
+          "baseline": {
+            "value": "middle"
+          }
+        }
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*(27)"
+          },
+          "y": {
+            "signal": "oy+k*(88)"
+          },
+          "text": {
+            "signal": "full?'Percentages are based on all sessions for each device.':'Percentages are based on sessions that entered each step.'"
+          },
+          "font": {
+            "value": "'Segoe UI', Arial, sans-serif"
+          },
+          "fontSize": {
+            "signal": "k*20"
+          },
+          "fontWeight": {
+            "value": "bold"
+          },
+          "fill": {
+            "value": "#52746B"
+          },
+          "align": {
+            "value": "left"
+          },
+          "baseline": {
+            "value": "middle"
+          }
+        }
+      }
+    },
+    {
+      "type": "rect",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*(702)"
+          },
+          "y": {
+            "signal": "oy+k*(24)"
+          },
+          "width": {
+            "signal": "k*(414)"
+          },
+          "height": {
+            "signal": "k*(56)"
+          },
+          "fill": {
+            "value": "#EFF3F1"
+          },
+          "cornerRadius": {
+            "signal": "k*11"
+          }
+        }
+      }
+    },
+    {
+      "type": "rect",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*(706)"
+          },
+          "y": {
+            "signal": "oy+k*(28)"
+          },
+          "width": {
+            "signal": "k*(178)"
+          },
+          "height": {
+            "signal": "k*(48)"
+          },
+          "fill": {
+            "signal": "full?'#405D59':'#EFF3F1'"
+          },
+          "cornerRadius": {
+            "signal": "k*8"
+          }
+        }
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*(795.0)"
+          },
+          "y": {
+            "signal": "oy+k*(52)"
+          },
+          "text": {
+            "value": "Full funnel"
+          },
+          "font": {
+            "value": "'Segoe UI', Arial, sans-serif"
+          },
+          "fontSize": {
+            "signal": "k*20"
+          },
+          "fontWeight": {
+            "value": "bold"
+          },
+          "fill": {
+            "signal": "full?'white':'#405D59'"
+          },
+          "align": {
+            "value": "center"
+          },
+          "baseline": {
+            "value": "middle"
+          }
+        }
+      }
+    },
+    {
+      "type": "rect",
+      "interactive": true,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*(706)"
+          },
+          "y": {
+            "signal": "oy+k*(28)"
+          },
+          "width": {
+            "signal": "k*(178)"
+          },
+          "height": {
+            "signal": "k*(48)"
+          },
+          "fill": {
+            "value": "transparent"
+          },
+          "cornerRadius": {
+            "signal": "k*0"
+          },
+          "cursor": {
+            "value": "pointer"
+          }
+        }
+      },
+      "name": "fullTab"
+    },
+    {
+      "type": "rect",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*(888)"
+          },
+          "y": {
+            "signal": "oy+k*(28)"
+          },
+          "width": {
+            "signal": "k*(224)"
+          },
+          "height": {
+            "signal": "k*(48)"
+          },
+          "fill": {
+            "signal": "!full?'#405D59':'#EFF3F1'"
+          },
+          "cornerRadius": {
+            "signal": "k*8"
+          }
+        }
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*(1000.0)"
+          },
+          "y": {
+            "signal": "oy+k*(52)"
+          },
+          "text": {
+            "value": "Step conversion"
+          },
+          "font": {
+            "value": "'Segoe UI', Arial, sans-serif"
+          },
+          "fontSize": {
+            "signal": "k*20"
+          },
+          "fontWeight": {
+            "value": "bold"
+          },
+          "fill": {
+            "signal": "!full?'white':'#405D59'"
+          },
+          "align": {
+            "value": "center"
+          },
+          "baseline": {
+            "value": "middle"
+          }
+        }
+      }
+    },
+    {
+      "type": "rect",
+      "interactive": true,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*(888)"
+          },
+          "y": {
+            "signal": "oy+k*(28)"
+          },
+          "width": {
+            "signal": "k*(224)"
+          },
+          "height": {
+            "signal": "k*(48)"
+          },
+          "fill": {
+            "value": "transparent"
+          },
+          "cornerRadius": {
+            "signal": "k*0"
+          },
+          "cursor": {
+            "value": "pointer"
+          }
+        }
+      },
+      "name": "rateTab"
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*(40)"
+          },
+          "y": {
+            "signal": "oy+k*(133)"
+          },
+          "text": {
+            "signal": "full?'Stage':'Funnel step'"
+          },
+          "font": {
+            "value": "'Segoe UI', Arial, sans-serif"
+          },
+          "fontSize": {
+            "signal": "k*19"
+          },
+          "fontWeight": {
+            "value": "bold"
+          },
+          "fill": {
+            "value": "#59666c"
+          },
+          "align": {
+            "value": "left"
+          },
+          "baseline": {
+            "value": "middle"
+          }
+        }
+      }
+    },
+    {
+      "type": "symbol",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*((full?824:834)-47)"
+          },
+          "y": {
+            "signal": "oy+k*(133)"
+          },
+          "shape": {
+            "value": "square"
+          },
+          "angle": {
+            "value": 45
+          },
+          "size": {
+            "signal": "k*k*126.0"
+          },
+          "fill": {
+            "value": "#B75A36"
+          },
+          "stroke": {
+            "value": "white"
+          },
+          "strokeWidth": {
+            "signal": "1.5*k"
+          }
+        }
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*((full?824:834)+8)"
+          },
+          "y": {
+            "signal": "oy+k*(133)"
+          },
+          "text": {
+            "value": "Mobile"
+          },
+          "font": {
+            "value": "'Segoe UI', Arial, sans-serif"
+          },
+          "fontSize": {
+            "signal": "k*19"
+          },
+          "fontWeight": {
+            "value": "bold"
+          },
+          "fill": {
+            "value": "#59666c"
+          },
+          "align": {
+            "value": "center"
+          },
+          "baseline": {
+            "value": "middle"
+          }
+        }
+      }
+    },
+    {
+      "type": "symbol",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*((full?1041:958)-55)"
+          },
+          "y": {
+            "signal": "oy+k*(133)"
+          },
+          "shape": {
+            "value": "circle"
+          },
+          "angle": {
+            "value": 0
+          },
+          "size": {
+            "signal": "k*k*175"
+          },
+          "fill": {
+            "value": "#405D59"
+          },
+          "stroke": {
+            "value": "white"
+          },
+          "strokeWidth": {
+            "signal": "1.5*k"
+          }
+        }
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*((full?1041:958)+8)"
+          },
+          "y": {
+            "signal": "oy+k*(133)"
+          },
+          "text": {
+            "value": "Desktop"
+          },
+          "font": {
+            "value": "'Segoe UI', Arial, sans-serif"
+          },
+          "fontSize": {
+            "signal": "k*19"
+          },
+          "fontWeight": {
+            "value": "bold"
+          },
+          "fill": {
+            "value": "#59666c"
+          },
+          "align": {
+            "value": "center"
+          },
+          "baseline": {
+            "value": "middle"
+          }
+        }
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*(1101)"
+          },
+          "y": {
+            "signal": "oy+k*(133)"
+          },
+          "text": {
+            "signal": "full?'':'Gap (pp)'"
+          },
+          "font": {
+            "value": "'Segoe UI', Arial, sans-serif"
+          },
+          "fontSize": {
+            "signal": "k*19"
+          },
+          "fontWeight": {
+            "value": "bold"
+          },
+          "fill": {
+            "value": "#59666c"
+          },
+          "align": {
+            "value": "right"
+          },
+          "baseline": {
+            "value": "middle"
+          }
+        }
+      }
+    },
+    {
+      "type": "rect",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*(26)"
+          },
+          "y": {
+            "signal": "oy+k*(datum.cy-(full?28:33))"
+          },
+          "width": {
+            "signal": "k*(1092)"
+          },
+          "height": {
+            "signal": "k*(full?56:66)"
+          },
+          "fill": {
+            "signal": "pick===datum.ix?'#E5EFEB':'white'"
+          },
+          "cornerRadius": {
+            "signal": "k*0"
+          }
+        }
+      },
+      "from": {
+        "data": "displayed"
+      }
+    },
+    {
+      "type": "rect",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*(26)"
+          },
+          "y": {
+            "signal": "oy+k*(datum.cy-(full?28:33))"
+          },
+          "width": {
+            "signal": "k*(1092)"
+          },
+          "height": {
+            "signal": "k*(1)"
+          },
+          "fill": {
+            "value": "#e8ebea"
+          },
+          "cornerRadius": {
+            "signal": "k*0"
+          }
+        }
+      },
+      "from": {
+        "data": "displayed"
+      }
+    },
+    {
+      "type": "rect",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*(26)"
+          },
+          "y": {
+            "signal": "oy+k*(datum.cy-(full?28:33))"
+          },
+          "width": {
+            "signal": "k*(4)"
+          },
+          "height": {
+            "signal": "k*(full?56:66)"
+          },
+          "fill": {
+            "value": "#405D59"
+          },
+          "cornerRadius": {
+            "signal": "k*0"
+          }
+        }
+      },
+      "from": {
+        "data": "selected"
+      }
+    },
+    {
+      "type": "rect",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*(full?242:357)"
+          },
+          "y": {
+            "signal": "oy+k*(167)"
+          },
+          "width": {
+            "signal": "k*(1)"
+          },
+          "height": {
+            "signal": "k*(full?392:396)"
+          },
+          "fill": {
+            "value": "#dfe6e3"
+          },
+          "cornerRadius": {
+            "signal": "k*0"
+          }
+        }
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*(full?242:357)"
+          },
+          "y": {
+            "signal": "oy+k*(133)"
+          },
+          "text": {
+            "value": "0%"
+          },
+          "font": {
+            "value": "'Segoe UI', Arial, sans-serif"
+          },
+          "fontSize": {
+            "signal": "k*17"
+          },
+          "fontWeight": {
+            "value": "normal"
+          },
+          "fill": {
+            "value": "#59666c"
+          },
+          "align": {
+            "value": "center"
+          },
+          "baseline": {
+            "value": "middle"
+          }
+        }
+      }
+    },
+    {
+      "type": "rect",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*(full?346:448)"
+          },
+          "y": {
+            "signal": "oy+k*(167)"
+          },
+          "width": {
+            "signal": "k*(1)"
+          },
+          "height": {
+            "signal": "k*(full?392:396)"
+          },
+          "fill": {
+            "value": "#dfe6e3"
+          },
+          "cornerRadius": {
+            "signal": "k*0"
+          }
+        }
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*(full?346:448)"
+          },
+          "y": {
+            "signal": "oy+k*(133)"
+          },
+          "text": {
+            "value": "25%"
+          },
+          "font": {
+            "value": "'Segoe UI', Arial, sans-serif"
+          },
+          "fontSize": {
+            "signal": "k*17"
+          },
+          "fontWeight": {
+            "value": "normal"
+          },
+          "fill": {
+            "value": "#59666c"
+          },
+          "align": {
+            "value": "center"
+          },
+          "baseline": {
+            "value": "middle"
+          }
+        }
+      }
+    },
+    {
+      "type": "rect",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*(full?450:539)"
+          },
+          "y": {
+            "signal": "oy+k*(167)"
+          },
+          "width": {
+            "signal": "k*(1)"
+          },
+          "height": {
+            "signal": "k*(full?392:396)"
+          },
+          "fill": {
+            "value": "#dfe6e3"
+          },
+          "cornerRadius": {
+            "signal": "k*0"
+          }
+        }
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*(full?450:539)"
+          },
+          "y": {
+            "signal": "oy+k*(133)"
+          },
+          "text": {
+            "value": "50%"
+          },
+          "font": {
+            "value": "'Segoe UI', Arial, sans-serif"
+          },
+          "fontSize": {
+            "signal": "k*17"
+          },
+          "fontWeight": {
+            "value": "normal"
+          },
+          "fill": {
+            "value": "#59666c"
+          },
+          "align": {
+            "value": "center"
+          },
+          "baseline": {
+            "value": "middle"
+          }
+        }
+      }
+    },
+    {
+      "type": "rect",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*(full?554:630)"
+          },
+          "y": {
+            "signal": "oy+k*(167)"
+          },
+          "width": {
+            "signal": "k*(1)"
+          },
+          "height": {
+            "signal": "k*(full?392:396)"
+          },
+          "fill": {
+            "value": "#dfe6e3"
+          },
+          "cornerRadius": {
+            "signal": "k*0"
+          }
+        }
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*(full?554:630)"
+          },
+          "y": {
+            "signal": "oy+k*(133)"
+          },
+          "text": {
+            "value": "75%"
+          },
+          "font": {
+            "value": "'Segoe UI', Arial, sans-serif"
+          },
+          "fontSize": {
+            "signal": "k*17"
+          },
+          "fontWeight": {
+            "value": "normal"
+          },
+          "fill": {
+            "value": "#59666c"
+          },
+          "align": {
+            "value": "center"
+          },
+          "baseline": {
+            "value": "middle"
+          }
+        }
+      }
+    },
+    {
+      "type": "rect",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*(full?658:721)"
+          },
+          "y": {
+            "signal": "oy+k*(167)"
+          },
+          "width": {
+            "signal": "k*(1)"
+          },
+          "height": {
+            "signal": "k*(full?392:396)"
+          },
+          "fill": {
+            "value": "#dfe6e3"
+          },
+          "cornerRadius": {
+            "signal": "k*0"
+          }
+        }
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*(full?658:721)"
+          },
+          "y": {
+            "signal": "oy+k*(133)"
+          },
+          "text": {
+            "value": "100%"
+          },
+          "font": {
+            "value": "'Segoe UI', Arial, sans-serif"
+          },
+          "fontSize": {
+            "signal": "k*17"
+          },
+          "fontWeight": {
+            "value": "normal"
+          },
+          "fill": {
+            "value": "#59666c"
+          },
+          "align": {
+            "value": "center"
+          },
+          "baseline": {
+            "value": "middle"
+          }
+        }
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*(40)"
+          },
+          "y": {
+            "signal": "oy+k*(datum.cy)"
+          },
+          "text": {
+            "signal": "full?labels[datum.ix]:datum.title"
+          },
+          "font": {
+            "value": "'Segoe UI', Arial, sans-serif"
+          },
+          "fontSize": {
+            "signal": "k*21"
+          },
+          "fontWeight": {
+            "value": "normal"
+          },
+          "fill": {
+            "value": "#29333d"
+          },
+          "align": {
+            "value": "left"
+          },
+          "baseline": {
+            "value": "middle"
+          }
+        }
+      },
+      "from": {
+        "data": "displayed"
+      }
+    },
+    {
+      "type": "rect",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*(242)"
+          },
+          "y": {
+            "signal": "oy+k*(datum.cy+-13)"
+          },
+          "width": {
+            "signal": "k*(416*datum.m)"
+          },
+          "height": {
+            "signal": "k*(11)"
+          },
+          "fill": {
+            "value": "#B75A36"
+          },
+          "cornerRadius": {
+            "signal": "k*2"
+          }
+        }
+      },
+      "from": {
+        "data": "overview"
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*(794)"
+          },
+          "y": {
+            "signal": "oy+k*(datum.cy)"
+          },
+          "text": {
+            "signal": "format(datum.mobile,',.0f')"
+          },
+          "font": {
+            "value": "'Segoe UI', Arial, sans-serif"
+          },
+          "fontSize": {
+            "signal": "k*21"
+          },
+          "fontWeight": {
+            "value": "normal"
+          },
+          "fill": {
+            "value": "#29333d"
+          },
+          "align": {
+            "value": "right"
+          },
+          "baseline": {
+            "value": "middle"
+          }
+        }
+      },
+      "from": {
+        "data": "overview"
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*(882)"
+          },
+          "y": {
+            "signal": "oy+k*(datum.cy)"
+          },
+          "text": {
+            "signal": "format(datum.m,'.1%')"
+          },
+          "font": {
+            "value": "'Segoe UI', Arial, sans-serif"
+          },
+          "fontSize": {
+            "signal": "k*19"
+          },
+          "fontWeight": {
+            "value": "bold"
+          },
+          "fill": {
+            "value": "#A34827"
+          },
+          "align": {
+            "value": "right"
+          },
+          "baseline": {
+            "value": "middle"
+          }
+        }
+      },
+      "from": {
+        "data": "overview"
+      }
+    },
+    {
+      "type": "rect",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*(242)"
+          },
+          "y": {
+            "signal": "oy+k*(datum.cy+3)"
+          },
+          "width": {
+            "signal": "k*(416*datum.d)"
+          },
+          "height": {
+            "signal": "k*(11)"
+          },
+          "fill": {
+            "value": "#405D59"
+          },
+          "cornerRadius": {
+            "signal": "k*2"
+          }
+        }
+      },
+      "from": {
+        "data": "overview"
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*(1014)"
+          },
+          "y": {
+            "signal": "oy+k*(datum.cy)"
+          },
+          "text": {
+            "signal": "format(datum.desktop,',.0f')"
+          },
+          "font": {
+            "value": "'Segoe UI', Arial, sans-serif"
+          },
+          "fontSize": {
+            "signal": "k*21"
+          },
+          "fontWeight": {
+            "value": "normal"
+          },
+          "fill": {
+            "value": "#29333d"
+          },
+          "align": {
+            "value": "right"
+          },
+          "baseline": {
+            "value": "middle"
+          }
+        }
+      },
+      "from": {
+        "data": "overview"
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*(1102)"
+          },
+          "y": {
+            "signal": "oy+k*(datum.cy)"
+          },
+          "text": {
+            "signal": "format(datum.d,'.1%')"
+          },
+          "font": {
+            "value": "'Segoe UI', Arial, sans-serif"
+          },
+          "fontSize": {
+            "signal": "k*19"
+          },
+          "fontWeight": {
+            "value": "bold"
+          },
+          "fill": {
+            "value": "#405D59"
+          },
+          "align": {
+            "value": "right"
+          },
+          "baseline": {
+            "value": "middle"
+          }
+        }
+      },
+      "from": {
+        "data": "overview"
+      }
+    },
+    {
+      "type": "rect",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*(357+364*min(datum.dr,datum.mr))"
+          },
+          "y": {
+            "signal": "oy+k*(datum.cy-2)"
+          },
+          "width": {
+            "signal": "k*(364*abs(datum.dr-datum.mr))"
+          },
+          "height": {
+            "signal": "k*(4)"
+          },
+          "fill": {
+            "value": "#98aba5"
+          },
+          "cornerRadius": {
+            "signal": "k*2"
+          }
+        }
+      },
+      "from": {
+        "data": "detail"
+      }
+    },
+    {
+      "type": "symbol",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*(357+364*datum.mr)"
+          },
+          "y": {
+            "signal": "oy+k*(datum.cy)"
+          },
+          "shape": {
+            "value": "square"
+          },
+          "angle": {
+            "value": 45
+          },
+          "size": {
+            "signal": "k*k*169.2"
+          },
+          "fill": {
+            "value": "#B75A36"
+          },
+          "stroke": {
+            "value": "white"
+          },
+          "strokeWidth": {
+            "signal": "1.5*k"
+          }
+        }
+      },
+      "from": {
+        "data": "detail"
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*(873)"
+          },
+          "y": {
+            "signal": "oy+k*(datum.cy)"
+          },
+          "text": {
+            "signal": "format(datum.mr,'.1%')"
+          },
+          "font": {
+            "value": "'Segoe UI', Arial, sans-serif"
+          },
+          "fontSize": {
+            "signal": "k*21"
+          },
+          "fontWeight": {
+            "value": "normal"
+          },
+          "fill": {
+            "value": "#29333d"
+          },
+          "align": {
+            "value": "right"
+          },
+          "baseline": {
+            "value": "middle"
+          }
+        }
+      },
+      "from": {
+        "data": "detail"
+      }
+    },
+    {
+      "type": "symbol",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*(357+364*datum.dr)"
+          },
+          "y": {
+            "signal": "oy+k*(datum.cy)"
+          },
+          "shape": {
+            "value": "circle"
+          },
+          "angle": {
+            "value": 0
+          },
+          "size": {
+            "signal": "k*k*235"
+          },
+          "fill": {
+            "value": "#405D59"
+          },
+          "stroke": {
+            "value": "white"
+          },
+          "strokeWidth": {
+            "signal": "1.5*k"
+          }
+        }
+      },
+      "from": {
+        "data": "detail"
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*(994)"
+          },
+          "y": {
+            "signal": "oy+k*(datum.cy)"
+          },
+          "text": {
+            "signal": "format(datum.dr,'.1%')"
+          },
+          "font": {
+            "value": "'Segoe UI', Arial, sans-serif"
+          },
+          "fontSize": {
+            "signal": "k*21"
+          },
+          "fontWeight": {
+            "value": "normal"
+          },
+          "fill": {
+            "value": "#29333d"
+          },
+          "align": {
+            "value": "right"
+          },
+          "baseline": {
+            "value": "middle"
+          }
+        }
+      },
+      "from": {
+        "data": "detail"
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*(1101)"
+          },
+          "y": {
+            "signal": "oy+k*(datum.cy)"
+          },
+          "text": {
+            "signal": "format(datum.gap,'.1f')"
+          },
+          "font": {
+            "value": "'Segoe UI', Arial, sans-serif"
+          },
+          "fontSize": {
+            "signal": "k*21"
+          },
+          "fontWeight": {
+            "value": "bold"
+          },
+          "fill": {
+            "value": "#405D59"
+          },
+          "align": {
+            "value": "right"
+          },
+          "baseline": {
+            "value": "middle"
+          }
+        }
+      },
+      "from": {
+        "data": "detail"
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*(27)"
+          },
+          "y": {
+            "signal": "oy+k*(588)"
+          },
+          "text": {
+            "signal": "full ? (ok ? format(started,',.0f')+' sessions    ·    '+format(orders,',.0f')+' ended in a purchase ('+format(orders/started,'.2%')+')    ·    '+format(started-orders,',.0f')+' dropped off ('+format(1-orders/started,'.2%')+')' : '') : 'The gap is the desktop conversion rate minus the mobile conversion rate, in percentage points (pp).'"
+          },
+          "font": {
+            "value": "'Segoe UI', Arial, sans-serif"
+          },
+          "fontSize": {
+            "signal": "k*18"
+          },
+          "fontWeight": {
+            "signal": "full?'bold':'normal'"
+          },
+          "fill": {
+            "signal": "full?'#405D59':'#59666c'"
+          },
+          "align": {
+            "value": "left"
+          },
+          "baseline": {
+            "value": "middle"
+          }
+        }
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*(1200)"
+          },
+          "y": {
+            "signal": "oy+k*(36)"
+          },
+          "text": {
+            "signal": "'Step '+datum.ix+' of 6'+(datum.headline?'   ·   '+datum.headline:'')"
+          },
+          "font": {
+            "value": "'Segoe UI', Arial, sans-serif"
+          },
+          "fontSize": {
+            "signal": "k*19"
+          },
+          "fontWeight": {
+            "value": "bold"
+          },
+          "fill": {
+            "value": "#52746B"
+          },
+          "align": {
+            "value": "left"
+          },
+          "baseline": {
+            "value": "middle"
+          }
+        }
+      },
+      "from": {
+        "data": "selected"
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*(1200)"
+          },
+          "y": {
+            "signal": "oy+k*(73)"
+          },
+          "text": {
+            "signal": "datum.title"
+          },
+          "font": {
+            "value": "'Segoe UI', Arial, sans-serif"
+          },
+          "fontSize": {
+            "signal": "k*30"
+          },
+          "fontWeight": {
+            "value": "bold"
+          },
+          "fill": {
+            "value": "#29333d"
+          },
+          "align": {
+            "value": "left"
+          },
+          "baseline": {
+            "value": "middle"
+          }
+        }
+      },
+      "from": {
+        "data": "selected"
+      }
+    },
+    {
+      "type": "rect",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*1690"
+          },
+          "y": {
+            "signal": "oy+k*95"
+          },
+          "width": {
+            "signal": "k*139"
+          },
+          "height": {
+            "signal": "k*175"
+          },
+          "fill": {
+            "value": "#eff5f2"
+          },
+          "cornerRadius": {
+            "signal": "k*8"
+          }
+        }
+      },
+      "from": {
+        "data": "selected"
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*(1200)"
+          },
+          "y": {
+            "signal": "oy+k*(112)"
+          },
+          "text": {
+            "value": "Sessions"
+          },
+          "font": {
+            "value": "'Segoe UI', Arial, sans-serif"
+          },
+          "fontSize": {
+            "signal": "k*18"
+          },
+          "fontWeight": {
+            "value": "bold"
+          },
+          "fill": {
+            "value": "#59666c"
+          },
+          "align": {
+            "value": "left"
+          },
+          "baseline": {
+            "value": "middle"
+          }
+        }
+      },
+      "from": {
+        "data": "selected"
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*1518"
+          },
+          "y": {
+            "signal": "oy+k*(112)"
+          },
+          "text": {
+            "value": "Mobile"
+          },
+          "font": {
+            "value": "'Segoe UI', Arial, sans-serif"
+          },
+          "fontSize": {
+            "signal": "k*18"
+          },
+          "fontWeight": {
+            "value": "bold"
+          },
+          "fill": {
+            "value": "#59666c"
+          },
+          "align": {
+            "value": "right"
+          },
+          "baseline": {
+            "value": "middle"
+          }
+        }
+      },
+      "from": {
+        "data": "selected"
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*1665"
+          },
+          "y": {
+            "signal": "oy+k*(112)"
+          },
+          "text": {
+            "value": "Desktop"
+          },
+          "font": {
+            "value": "'Segoe UI', Arial, sans-serif"
+          },
+          "fontSize": {
+            "signal": "k*18"
+          },
+          "fontWeight": {
+            "value": "bold"
+          },
+          "fill": {
+            "value": "#59666c"
+          },
+          "align": {
+            "value": "right"
+          },
+          "baseline": {
+            "value": "middle"
+          }
+        }
+      },
+      "from": {
+        "data": "selected"
+      }
+    },
+    {
+      "type": "rect",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*(1200)"
+          },
+          "y": {
+            "signal": "oy+k*(126)"
+          },
+          "width": {
+            "signal": "k*(620)"
+          },
+          "height": {
+            "signal": "k*(1)"
+          },
+          "fill": {
+            "value": "#dfe6e3"
+          },
+          "cornerRadius": {
+            "signal": "k*0"
+          }
+        }
+      },
+      "from": {
+        "data": "selected"
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*(1200)"
+          },
+          "y": {
+            "signal": "oy+k*(144)"
+          },
+          "text": {
+            "value": "Entered this step"
+          },
+          "font": {
+            "value": "'Segoe UI', Arial, sans-serif"
+          },
+          "fontSize": {
+            "signal": "k*20"
+          },
+          "fontWeight": {
+            "value": "normal"
+          },
+          "fill": {
+            "value": "#29333d"
+          },
+          "align": {
+            "value": "left"
+          },
+          "baseline": {
+            "value": "middle"
+          }
+        }
+      },
+      "from": {
+        "data": "selected"
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*1518"
+          },
+          "y": {
+            "signal": "oy+k*(144)"
+          },
+          "text": {
+            "signal": "format(datum.m0,',.0f')"
+          },
+          "font": {
+            "value": "'Segoe UI', Arial, sans-serif"
+          },
+          "fontSize": {
+            "signal": "k*20"
+          },
+          "fontWeight": {
+            "value": "normal"
+          },
+          "fill": {
+            "value": "#29333d"
+          },
+          "align": {
+            "value": "right"
+          },
+          "baseline": {
+            "value": "middle"
+          }
+        }
+      },
+      "from": {
+        "data": "selected"
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*1665"
+          },
+          "y": {
+            "signal": "oy+k*(144)"
+          },
+          "text": {
+            "signal": "format(datum.d0,',.0f')"
+          },
+          "font": {
+            "value": "'Segoe UI', Arial, sans-serif"
+          },
+          "fontSize": {
+            "signal": "k*20"
+          },
+          "fontWeight": {
+            "value": "normal"
+          },
+          "fill": {
+            "value": "#29333d"
+          },
+          "align": {
+            "value": "right"
+          },
+          "baseline": {
+            "value": "middle"
+          }
+        }
+      },
+      "from": {
+        "data": "selected"
+      }
+    },
+    {
+      "type": "rect",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*(1200)"
+          },
+          "y": {
+            "signal": "oy+k*(162)"
+          },
+          "width": {
+            "signal": "k*(620)"
+          },
+          "height": {
+            "signal": "k*(1)"
+          },
+          "fill": {
+            "value": "#dfe6e3"
+          },
+          "cornerRadius": {
+            "signal": "k*0"
+          }
+        }
+      },
+      "from": {
+        "data": "selected"
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*(1200)"
+          },
+          "y": {
+            "signal": "oy+k*(180)"
+          },
+          "text": {
+            "value": "Reached the next stage"
+          },
+          "font": {
+            "value": "'Segoe UI', Arial, sans-serif"
+          },
+          "fontSize": {
+            "signal": "k*20"
+          },
+          "fontWeight": {
+            "value": "normal"
+          },
+          "fill": {
+            "value": "#29333d"
+          },
+          "align": {
+            "value": "left"
+          },
+          "baseline": {
+            "value": "middle"
+          }
+        }
+      },
+      "from": {
+        "data": "selected"
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*1518"
+          },
+          "y": {
+            "signal": "oy+k*(180)"
+          },
+          "text": {
+            "signal": "format(datum.mobile,',.0f')"
+          },
+          "font": {
+            "value": "'Segoe UI', Arial, sans-serif"
+          },
+          "fontSize": {
+            "signal": "k*20"
+          },
+          "fontWeight": {
+            "value": "normal"
+          },
+          "fill": {
+            "value": "#29333d"
+          },
+          "align": {
+            "value": "right"
+          },
+          "baseline": {
+            "value": "middle"
+          }
+        }
+      },
+      "from": {
+        "data": "selected"
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*1665"
+          },
+          "y": {
+            "signal": "oy+k*(180)"
+          },
+          "text": {
+            "signal": "format(datum.desktop,',.0f')"
+          },
+          "font": {
+            "value": "'Segoe UI', Arial, sans-serif"
+          },
+          "fontSize": {
+            "signal": "k*20"
+          },
+          "fontWeight": {
+            "value": "normal"
+          },
+          "fill": {
+            "value": "#29333d"
+          },
+          "align": {
+            "value": "right"
+          },
+          "baseline": {
+            "value": "middle"
+          }
+        }
+      },
+      "from": {
+        "data": "selected"
+      }
+    },
+    {
+      "type": "rect",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*(1200)"
+          },
+          "y": {
+            "signal": "oy+k*(198)"
+          },
+          "width": {
+            "signal": "k*(620)"
+          },
+          "height": {
+            "signal": "k*(1)"
+          },
+          "fill": {
+            "value": "#dfe6e3"
+          },
+          "cornerRadius": {
+            "signal": "k*0"
+          }
+        }
+      },
+      "from": {
+        "data": "selected"
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*(1200)"
+          },
+          "y": {
+            "signal": "oy+k*(216)"
+          },
+          "text": {
+            "value": "Dropped off"
+          },
+          "font": {
+            "value": "'Segoe UI', Arial, sans-serif"
+          },
+          "fontSize": {
+            "signal": "k*20"
+          },
+          "fontWeight": {
+            "value": "normal"
+          },
+          "fill": {
+            "value": "#29333d"
+          },
+          "align": {
+            "value": "left"
+          },
+          "baseline": {
+            "value": "middle"
+          }
+        }
+      },
+      "from": {
+        "data": "selected"
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*1518"
+          },
+          "y": {
+            "signal": "oy+k*(216)"
+          },
+          "text": {
+            "signal": "format(datum.m0-datum.mobile,',.0f')"
+          },
+          "font": {
+            "value": "'Segoe UI', Arial, sans-serif"
+          },
+          "fontSize": {
+            "signal": "k*20"
+          },
+          "fontWeight": {
+            "value": "normal"
+          },
+          "fill": {
+            "value": "#29333d"
+          },
+          "align": {
+            "value": "right"
+          },
+          "baseline": {
+            "value": "middle"
+          }
+        }
+      },
+      "from": {
+        "data": "selected"
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*1665"
+          },
+          "y": {
+            "signal": "oy+k*(216)"
+          },
+          "text": {
+            "signal": "format(datum.d0-datum.desktop,',.0f')"
+          },
+          "font": {
+            "value": "'Segoe UI', Arial, sans-serif"
+          },
+          "fontSize": {
+            "signal": "k*20"
+          },
+          "fontWeight": {
+            "value": "normal"
+          },
+          "fill": {
+            "value": "#29333d"
+          },
+          "align": {
+            "value": "right"
+          },
+          "baseline": {
+            "value": "middle"
+          }
+        }
+      },
+      "from": {
+        "data": "selected"
+      }
+    },
+    {
+      "type": "rect",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*(1200)"
+          },
+          "y": {
+            "signal": "oy+k*(234)"
+          },
+          "width": {
+            "signal": "k*(620)"
+          },
+          "height": {
+            "signal": "k*(1)"
+          },
+          "fill": {
+            "value": "#dfe6e3"
+          },
+          "cornerRadius": {
+            "signal": "k*0"
+          }
+        }
+      },
+      "from": {
+        "data": "selected"
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*(1200)"
+          },
+          "y": {
+            "signal": "oy+k*(252)"
+          },
+          "text": {
+            "value": "Drop-off rate"
+          },
+          "font": {
+            "value": "'Segoe UI', Arial, sans-serif"
+          },
+          "fontSize": {
+            "signal": "k*20"
+          },
+          "fontWeight": {
+            "value": "bold"
+          },
+          "fill": {
+            "value": "#29333d"
+          },
+          "align": {
+            "value": "left"
+          },
+          "baseline": {
+            "value": "middle"
+          }
+        }
+      },
+      "from": {
+        "data": "selected"
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*1518"
+          },
+          "y": {
+            "signal": "oy+k*(252)"
+          },
+          "text": {
+            "signal": "format(1-datum.mr,'.1%')"
+          },
+          "font": {
+            "value": "'Segoe UI', Arial, sans-serif"
+          },
+          "fontSize": {
+            "signal": "k*20"
+          },
+          "fontWeight": {
+            "value": "bold"
+          },
+          "fill": {
+            "value": "#29333d"
+          },
+          "align": {
+            "value": "right"
+          },
+          "baseline": {
+            "value": "middle"
+          }
+        }
+      },
+      "from": {
+        "data": "selected"
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*1665"
+          },
+          "y": {
+            "signal": "oy+k*(252)"
+          },
+          "text": {
+            "signal": "format(1-datum.dr,'.1%')"
+          },
+          "font": {
+            "value": "'Segoe UI', Arial, sans-serif"
+          },
+          "fontSize": {
+            "signal": "k*20"
+          },
+          "fontWeight": {
+            "value": "bold"
+          },
+          "fill": {
+            "value": "#29333d"
+          },
+          "align": {
+            "value": "right"
+          },
+          "baseline": {
+            "value": "middle"
+          }
+        }
+      },
+      "from": {
+        "data": "selected"
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*1810"
+          },
+          "y": {
+            "signal": "oy+k*(112)"
+          },
+          "text": {
+            "value": "Overall"
+          },
+          "font": {
+            "value": "'Segoe UI', Arial, sans-serif"
+          },
+          "fontSize": {
+            "signal": "k*18"
+          },
+          "fontWeight": {
+            "value": "bold"
+          },
+          "fill": {
+            "value": "#334f4b"
+          },
+          "align": {
+            "value": "right"
+          },
+          "baseline": {
+            "value": "middle"
+          }
+        }
+      },
+      "from": {
+        "data": "selected"
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*1810"
+          },
+          "y": {
+            "signal": "oy+k*(144)"
+          },
+          "text": {
+            "signal": "format(datum.m0+datum.d0,',.0f')"
+          },
+          "font": {
+            "value": "'Segoe UI', Arial, sans-serif"
+          },
+          "fontSize": {
+            "signal": "k*20"
+          },
+          "fontWeight": {
+            "value": "normal"
+          },
+          "fill": {
+            "value": "#334f4b"
+          },
+          "align": {
+            "value": "right"
+          },
+          "baseline": {
+            "value": "middle"
+          }
+        }
+      },
+      "from": {
+        "data": "selected"
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*1810"
+          },
+          "y": {
+            "signal": "oy+k*(180)"
+          },
+          "text": {
+            "signal": "format(datum.mobile+datum.desktop,',.0f')"
+          },
+          "font": {
+            "value": "'Segoe UI', Arial, sans-serif"
+          },
+          "fontSize": {
+            "signal": "k*20"
+          },
+          "fontWeight": {
+            "value": "normal"
+          },
+          "fill": {
+            "value": "#334f4b"
+          },
+          "align": {
+            "value": "right"
+          },
+          "baseline": {
+            "value": "middle"
+          }
+        }
+      },
+      "from": {
+        "data": "selected"
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*1810"
+          },
+          "y": {
+            "signal": "oy+k*(216)"
+          },
+          "text": {
+            "signal": "format(datum.loss,',.0f')"
+          },
+          "font": {
+            "value": "'Segoe UI', Arial, sans-serif"
+          },
+          "fontSize": {
+            "signal": "k*20"
+          },
+          "fontWeight": {
+            "value": "normal"
+          },
+          "fill": {
+            "value": "#334f4b"
+          },
+          "align": {
+            "value": "right"
+          },
+          "baseline": {
+            "value": "middle"
+          }
+        }
+      },
+      "from": {
+        "data": "selected"
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*1810"
+          },
+          "y": {
+            "signal": "oy+k*(252)"
+          },
+          "text": {
+            "signal": "format(datum.overall,'.1%')"
+          },
+          "font": {
+            "value": "'Segoe UI', Arial, sans-serif"
+          },
+          "fontSize": {
+            "signal": "k*20"
+          },
+          "fontWeight": {
+            "value": "bold"
+          },
+          "fill": {
+            "value": "#334f4b"
+          },
+          "align": {
+            "value": "right"
+          },
+          "baseline": {
+            "value": "middle"
+          }
+        }
+      },
+      "from": {
+        "data": "selected"
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*(1200)"
+          },
+          "y": {
+            "signal": "oy+k*(294)"
+          },
+          "text": {
+            "signal": "datum.line1"
+          },
+          "font": {
+            "value": "'Segoe UI', Arial, sans-serif"
+          },
+          "fontSize": {
+            "signal": "k*19"
+          },
+          "fontWeight": {
+            "value": "bold"
+          },
+          "fill": {
+            "value": "#405D59"
+          },
+          "align": {
+            "value": "left"
+          },
+          "baseline": {
+            "value": "middle"
+          }
+        }
+      },
+      "from": {
+        "data": "selected"
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*(1200)"
+          },
+          "y": {
+            "signal": "oy+k*(320)"
+          },
+          "text": {
+            "signal": "datum.line2"
+          },
+          "font": {
+            "value": "'Segoe UI', Arial, sans-serif"
+          },
+          "fontSize": {
+            "signal": "k*19"
+          },
+          "fontWeight": {
+            "value": "bold"
+          },
+          "fill": {
+            "value": "#405D59"
+          },
+          "align": {
+            "value": "left"
+          },
+          "baseline": {
+            "value": "middle"
+          }
+        }
+      },
+      "from": {
+        "data": "selected"
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*(1200)"
+          },
+          "y": {
+            "signal": "oy+k*(412)"
+          },
+          "text": {
+            "value": "Odds of purchase by device"
+          },
+          "font": {
+            "value": "'Segoe UI', Arial, sans-serif"
+          },
+          "fontSize": {
+            "signal": "k*27"
+          },
+          "fontWeight": {
+            "value": "bold"
+          },
+          "fill": {
+            "value": "#29333d"
+          },
+          "align": {
+            "value": "left"
+          },
+          "baseline": {
+            "value": "middle"
+          }
+        }
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*(1200)"
+          },
+          "y": {
+            "signal": "oy+k*(454)"
+          },
+          "text": {
+            "value": "After accounting for month and acquisition channel,"
+          },
+          "font": {
+            "value": "'Segoe UI', Arial, sans-serif"
+          },
+          "fontSize": {
+            "signal": "k*20"
+          },
+          "fontWeight": {
+            "value": "normal"
+          },
+          "fill": {
+            "value": "#35464A"
+          },
+          "align": {
+            "value": "left"
+          },
+          "baseline": {
+            "value": "middle"
+          },
+          "opacity": {
+            "signal": "original?1:0"
+          }
+        }
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*(1200)"
+          },
+          "y": {
+            "signal": "oy+k*(481)"
+          },
+          "text": {
+            "value": "the odds of a purchase were 2.97 times as high"
+          },
+          "font": {
+            "value": "'Segoe UI', Arial, sans-serif"
+          },
+          "fontSize": {
+            "signal": "k*20"
+          },
+          "fontWeight": {
+            "value": "bold"
+          },
+          "fill": {
+            "value": "#35464A"
+          },
+          "align": {
+            "value": "left"
+          },
+          "baseline": {
+            "value": "middle"
+          },
+          "opacity": {
+            "signal": "original?1:0"
+          }
+        }
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*(1200)"
+          },
+          "y": {
+            "signal": "oy+k*(508)"
+          },
+          "text": {
+            "value": "on desktop as on mobile."
+          },
+          "font": {
+            "value": "'Segoe UI', Arial, sans-serif"
+          },
+          "fontSize": {
+            "signal": "k*20"
+          },
+          "fontWeight": {
+            "value": "normal"
+          },
+          "fill": {
+            "value": "#35464A"
+          },
+          "align": {
+            "value": "left"
+          },
+          "baseline": {
+            "value": "middle"
+          },
+          "opacity": {
+            "signal": "original?1:0"
+          }
+        }
+      }
+    },
+    {
+      "type": "rect",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*(1200)"
+          },
+          "y": {
+            "signal": "oy+k*(535)"
+          },
+          "width": {
+            "signal": "k*(620)"
+          },
+          "height": {
+            "signal": "k*(1)"
+          },
+          "fill": {
+            "value": "#dfe6e3"
+          },
+          "cornerRadius": {
+            "signal": "k*0"
+          }
+        }
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*(1200)"
+          },
+          "y": {
+            "signal": "oy+k*(561)"
+          },
+          "text": {
+            "value": "The GEE model accounts for repeat sessions by the same user."
+          },
+          "font": {
+            "value": "'Segoe UI', Arial, sans-serif"
+          },
+          "fontSize": {
+            "signal": "k*18"
+          },
+          "fontWeight": {
+            "value": "normal"
+          },
+          "fill": {
+            "value": "#59666c"
+          },
+          "align": {
+            "value": "left"
+          },
+          "baseline": {
+            "value": "middle"
+          }
+        }
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*(1200)"
+          },
+          "y": {
+            "signal": "oy+k*(588)"
+          },
+          "text": {
+            "value": "The analysis cannot tell us whether device choice caused the gap."
+          },
+          "font": {
+            "value": "'Segoe UI', Arial, sans-serif"
+          },
+          "fontSize": {
+            "signal": "k*18"
+          },
+          "fontWeight": {
+            "value": "normal"
+          },
+          "fill": {
+            "value": "#59666c"
+          },
+          "align": {
+            "value": "left"
+          },
+          "baseline": {
+            "value": "middle"
+          }
+        }
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*(1200)"
+          },
+          "y": {
+            "signal": "oy+k*(466)"
+          },
+          "text": {
+            "value": "This estimate applies only to the full reporting period."
+          },
+          "font": {
+            "value": "'Segoe UI', Arial, sans-serif"
+          },
+          "fontSize": {
+            "signal": "k*20"
+          },
+          "fontWeight": {
+            "value": "normal"
+          },
+          "fill": {
+            "value": "#59666c"
+          },
+          "align": {
+            "value": "left"
+          },
+          "baseline": {
+            "value": "middle"
+          },
+          "opacity": {
+            "signal": "original?0:1"
+          }
+        }
+      }
+    },
+    {
+      "type": "rect",
+      "interactive": true,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*(26)"
+          },
+          "y": {
+            "signal": "oy+k*(datum.cy-(full?28:33))"
+          },
+          "width": {
+            "signal": "k*(1092)"
+          },
+          "height": {
+            "signal": "k*(full?56:66)"
+          },
+          "fill": {
+            "value": "#405D59"
+          },
+          "cornerRadius": {
+            "signal": "k*0"
+          },
+          "fillOpacity": {
+            "signal": "overIx===datum.ix && pick!==datum.ix ? 0.045 : 0"
+          },
+          "cursor": {
+            "value": "pointer"
+          }
+        }
+      },
+      "from": {
+        "data": "steps"
+      },
+      "name": "rowHit"
+    },
+    {
+      "type": "rect",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*(0)"
+          },
+          "y": {
+            "signal": "oy+k*(0)"
+          },
+          "width": {
+            "signal": "k*(1848)"
+          },
+          "height": {
+            "signal": "k*(621)"
+          },
+          "fill": {
+            "value": "white"
+          },
+          "cornerRadius": {
+            "signal": "k*0"
+          },
+          "opacity": {
+            "signal": "ok?0:1"
+          }
+        }
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*(924)"
+          },
+          "y": {
+            "signal": "oy+k*(237)"
+          },
+          "text": {
+            "value": "Check the funnel fields"
+          },
+          "font": {
+            "value": "'Segoe UI', Arial, sans-serif"
+          },
+          "fontSize": {
+            "signal": "k*31"
+          },
+          "fontWeight": {
+            "value": "bold"
+          },
+          "fill": {
+            "value": "#29333d"
+          },
+          "align": {
+            "value": "center"
+          },
+          "baseline": {
+            "value": "middle"
+          },
+          "opacity": {
+            "signal": "ok?0:1"
+          }
+        }
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*(924)"
+          },
+          "y": {
+            "signal": "oy+k*(295)"
+          },
+          "text": {
+            "value": "Use stage, device_type and sessions from analytics funnel_stages."
+          },
+          "font": {
+            "value": "'Segoe UI', Arial, sans-serif"
+          },
+          "fontSize": {
+            "signal": "k*24"
+          },
+          "fontWeight": {
+            "value": "normal"
+          },
+          "fill": {
+            "value": "#29333d"
+          },
+          "align": {
+            "value": "center"
+          },
+          "baseline": {
+            "value": "middle"
+          },
+          "opacity": {
+            "signal": "ok?0:1"
+          }
+        }
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "ox+k*(924)"
+          },
+          "y": {
+            "signal": "oy+k*(353)"
+          },
+          "text": {
+            "value": "Provide one count for each of the seven stages on both devices."
+          },
+          "font": {
+            "value": "'Segoe UI', Arial, sans-serif"
+          },
+          "fontSize": {
+            "signal": "k*24"
+          },
+          "fontWeight": {
+            "value": "normal"
+          },
+          "fill": {
+            "value": "#29333d"
+          },
+          "align": {
+            "value": "center"
+          },
+          "baseline": {
+            "value": "middle"
+          },
+          "opacity": {
+            "signal": "ok?0:1"
+          }
+        }
+      }
+    }
+  ]
+}

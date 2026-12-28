@@ -1,0 +1,635 @@
+{
+  "$schema": "https://vega.github.io/schema/vega/v5.json",
+  "description": "Maven Fuzzy Factory | Shared 35-month calendar. Six fixed dates, including both endpoints and the two starts of Paid Social activity, separate runs of activity, bold endpoints and an in-chart month readout.",
+  "background": "white",
+  "padding": 0,
+  "autosize": {
+    "type": "none",
+    "contains": "padding"
+  },
+  "data": [
+    {
+      "name": "dataset"
+    },
+    {
+      "name": "points",
+      "source": "dataset",
+      "transform": [
+        {
+          "type": "filter",
+          "expr": "isValid(datum.month_start) && isValid(datum['MFF Selected Value']) && isFinite(+datum['MFF Selected Value'])"
+        },
+        {
+          "type": "formula",
+          "expr": "toDate(+toDate(datum.month_start) + 43200000)",
+          "as": "dt"
+        },
+        {
+          "type": "formula",
+          "expr": "utcyear(datum.dt) * 12 + utcmonth(datum.dt)",
+          "as": "ix"
+        },
+        {
+          "type": "filter",
+          "expr": "datum.ix >= lo && datum.ix <= hi"
+        },
+        {
+          "type": "formula",
+          "expr": "+datum['MFF Selected Value']",
+          "as": "val"
+        },
+        {
+          "type": "collect",
+          "sort": {
+            "field": "ix",
+            "order": "ascending"
+          }
+        },
+        {
+          "type": "window",
+          "sort": {
+            "field": "ix",
+            "order": "ascending"
+          },
+          "ops": [
+            "row_number"
+          ],
+          "as": [
+            "idx"
+          ]
+        },
+        {
+          "type": "formula",
+          "expr": "datum.ix - datum.idx",
+          "as": "run"
+        }
+      ]
+    },
+    {
+      "name": "readout",
+      "source": "points",
+      "transform": [
+        {
+          "type": "filter",
+          "expr": "datum.ix === hoverIx"
+        },
+        {
+          "type": "formula",
+          "expr": "kpi === 'Conversion rate' ? format(datum.val, '.2%') : kpi === 'Sessions' ? format(datum.val, ',.0f') : '$' + format(datum.val, kpi === 'Revenue' ? ',.0f' : ',.2f')",
+          "as": "readoutValue"
+        }
+      ]
+    }
+  ],
+  "signals": [
+    {
+      "name": "n",
+      "update": "length(data('points'))"
+    },
+    {
+      "name": "firstRow",
+      "update": "n ? data('points')[0] : {}"
+    },
+    {
+      "name": "lastRow",
+      "update": "n ? data('points')[n-1] : {}"
+    },
+    {
+      "name": "kpi",
+      "update": "firstRow.Metric || 'Conversion rate'"
+    },
+    {
+      "name": "lo",
+      "update": "2012 * 12 + 3"
+    },
+    {
+      "name": "hi",
+      "update": "2015 * 12 + 1"
+    },
+    {
+      "name": "span",
+      "update": "hi-lo"
+    },
+    {
+      "name": "tickMonths",
+      "update": "[lo, lo+7, lo+14, lo+21, lo+28, hi]"
+    },
+    {
+      "name": "topY",
+      "update": "n ? max(0.00001, extent(pluck(data('points'),'val'))[1]) : 1"
+    },
+    {
+      "name": "txtFirst",
+      "update": "kpi === 'Conversion rate' ? format(firstRow.val, '.2%') : kpi === 'Sessions' ? format(firstRow.val, ',.0f') : '$' + format(firstRow.val, kpi === 'Revenue' ? ',.0f' : ',.2f')"
+    },
+    {
+      "name": "txtLast",
+      "update": "kpi === 'Conversion rate' ? format(lastRow.val, '.2%') : kpi === 'Sessions' ? format(lastRow.val, ',.0f') : '$' + format(lastRow.val, kpi === 'Revenue' ? ',.0f' : ',.2f')"
+    },
+    {
+      "name": "hoverIx",
+      "value": -1,
+      "on": [
+        {
+          "events": "@monthHit:mouseover, @monthHit:mousemove",
+          "update": "datum.ix"
+        },
+        {
+          "events": "@monthHit:mouseout, view:mouseleave",
+          "update": "-1"
+        }
+      ]
+    },
+    {
+      "name": "tipWidth",
+      "update": "kpi === 'Revenue' ? 234 : 206"
+    }
+  ],
+  "scales": [
+    {
+      "name": "x",
+      "type": "linear",
+      "domain": {
+        "signal": "[lo,hi]"
+      },
+      "range": [
+        78,
+        {
+          "signal": "width-49"
+        }
+      ],
+      "zero": false,
+      "nice": false
+    },
+    {
+      "name": "y",
+      "type": "linear",
+      "domain": {
+        "signal": "[0,topY * 1.035]"
+      },
+      "range": [
+        {
+          "signal": "height-52"
+        },
+        117
+      ],
+      "zero": true,
+      "nice": true
+    }
+  ],
+  "axes": [
+    {
+      "domain": false,
+      "ticks": true,
+      "labelColor": "#58636A",
+      "labelFont": "Segoe UI, Open Sans, sans-serif",
+      "labelFontSize": 17,
+      "scale": "x",
+      "orient": "bottom",
+      "offset": -52,
+      "labelPadding": 8,
+      "values": {
+        "signal": "tickMonths"
+      },
+      "encode": {
+        "labels": {
+          "update": {
+            "text": {
+              "signal": "utcFormat(utc(floor(datum.value/12),datum.value%12,1),'%b %Y')"
+            }
+          }
+        }
+      },
+      "labelAngle": 0,
+      "tickSize": 5,
+      "tickColor": "#A1B3B0"
+    },
+    {
+      "domain": false,
+      "ticks": false,
+      "labelColor": "#58636A",
+      "labelFont": "Segoe UI, Open Sans, sans-serif",
+      "labelFontSize": 17,
+      "scale": "y",
+      "orient": "left",
+      "offset": -67,
+      "grid": true,
+      "gridScale": "x",
+      "gridColor": "#D8DEDD",
+      "tickCount": 6,
+      "labelPadding": 4,
+      "encode": {
+        "labels": {
+          "update": {
+            "text": {
+              "signal": "kpi === 'Conversion rate' ? format(datum.value, '.1~%') : (kpi === 'Sessions' ? '' : '$') + (topY>=1000000 ? format(datum.value/1000000,'.2~f')+'M' : topY>=10000 ? format(datum.value/1000,'.1~f')+'K' : format(datum.value,',.2~f'))"
+            }
+          }
+        }
+      }
+    }
+  ],
+  "marks": [
+    {
+      "type": "text",
+      "encode": {
+        "update": {
+          "x": {
+            "value": 0
+          },
+          "y": {
+            "value": 10
+          },
+          "baseline": {
+            "value": "top"
+          },
+          "font": {
+            "value": "Segoe UI, Open Sans, sans-serif"
+          },
+          "fontWeight": {
+            "value": 700
+          },
+          "fontSize": {
+            "value": 32
+          },
+          "fill": {
+            "value": "#29333D"
+          },
+          "text": {
+            "signal": "firstRow['MFF Trend Title'] || ('Monthly ' + lower(kpi))"
+          },
+          "limit": {
+            "signal": "width-32"
+          }
+        }
+      }
+    },
+    {
+      "type": "text",
+      "encode": {
+        "update": {
+          "x": {
+            "value": 1
+          },
+          "y": {
+            "value": 52
+          },
+          "baseline": {
+            "value": "top"
+          },
+          "font": {
+            "value": "Segoe UI, Open Sans, sans-serif"
+          },
+          "fontWeight": {
+            "value": 700
+          },
+          "fontSize": {
+            "value": 21.33
+          },
+          "fill": {
+            "value": "#52746B"
+          },
+          "text": {
+            "signal": "n ? utcFormat(firstRow.dt,'%b %Y') + '  ' + txtFirst + '  →   ' + utcFormat(lastRow.dt,'%b %Y') + '  ' + txtLast : 'No observations'"
+          },
+          "limit": {
+            "signal": "width-32"
+          }
+        }
+      }
+    },
+    {
+      "type": "group",
+      "from": {
+        "facet": {
+          "name": "part",
+          "data": "points",
+          "groupby": "run"
+        }
+      },
+      "marks": [
+        {
+          "type": "area",
+          "encode": {
+            "update": {
+              "x": {
+                "scale": "x",
+                "field": "ix"
+              },
+              "y": {
+                "scale": "y",
+                "field": "val"
+              },
+              "y2": {
+                "scale": "y",
+                "value": 0
+              },
+              "fill": {
+                "value": "#405D59"
+              },
+              "fillOpacity": {
+                "value": 0.17
+              }
+            }
+          },
+          "sort": {
+            "field": "datum.ix"
+          },
+          "from": {
+            "data": "part"
+          }
+        },
+        {
+          "type": "line",
+          "encode": {
+            "update": {
+              "x": {
+                "scale": "x",
+                "field": "ix"
+              },
+              "y": {
+                "scale": "y",
+                "field": "val"
+              },
+              "stroke": {
+                "value": "#405D59"
+              },
+              "strokeWidth": {
+                "value": 3.8
+              },
+              "strokeCap": {
+                "value": "round"
+              },
+              "strokeJoin": {
+                "value": "round"
+              }
+            }
+          },
+          "sort": {
+            "field": "datum.ix"
+          },
+          "from": {
+            "data": "part"
+          }
+        }
+      ]
+    },
+    {
+      "type": "symbol",
+      "encode": {
+        "update": {
+          "x": {
+            "scale": "x",
+            "field": "ix"
+          },
+          "y": {
+            "scale": "y",
+            "field": "val"
+          },
+          "size": {
+            "value": 115
+          },
+          "fill": {
+            "value": "#405D59"
+          },
+          "stroke": {
+            "value": "#FFFFFF"
+          },
+          "strokeWidth": {
+            "value": 1.6
+          },
+          "opacity": {
+            "signal": "datum.ix === firstRow.ix || datum.ix === lastRow.ix ? 1 : 0"
+          }
+        }
+      },
+      "from": {
+        "data": "points"
+      }
+    },
+    {
+      "type": "rule",
+      "interactive": false,
+      "from": {
+        "data": "readout"
+      },
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "scale('x',datum.ix)"
+          },
+          "y": {
+            "value": 108
+          },
+          "y2": {
+            "signal": "height-52"
+          },
+          "stroke": {
+            "value": "#405D59"
+          },
+          "strokeWidth": {
+            "value": 1.5
+          },
+          "strokeDash": {
+            "value": [
+              4,
+              4
+            ]
+          },
+          "strokeOpacity": {
+            "value": 0.65
+          }
+        }
+      }
+    },
+    {
+      "type": "symbol",
+      "interactive": false,
+      "from": {
+        "data": "readout"
+      },
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "scale('x',datum.ix)"
+          },
+          "y": {
+            "signal": "scale('y',datum.val)"
+          },
+          "fill": {
+            "value": "#405D59"
+          },
+          "stroke": {
+            "value": "#FFFFFF"
+          },
+          "strokeWidth": {
+            "value": 2.6
+          },
+          "size": {
+            "value": 215
+          }
+        }
+      }
+    },
+    {
+      "type": "rect",
+      "interactive": false,
+      "from": {
+        "data": "readout"
+      },
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "clamp(scale('x',datum.ix)-tipWidth/2, 68, width-tipWidth-10)"
+          },
+          "y": {
+            "signal": "(scale('y',datum.val) > 172 ? scale('y',datum.val)-76 : scale('y',datum.val)+27)"
+          },
+          "width": {
+            "signal": "tipWidth"
+          },
+          "height": {
+            "value": 49
+          },
+          "cornerRadius": {
+            "value": 8
+          },
+          "fill": {
+            "value": "#304F4C"
+          }
+        }
+      }
+    },
+    {
+      "type": "rule",
+      "interactive": false,
+      "from": {
+        "data": "readout"
+      },
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "clamp(scale('x',datum.ix)-tipWidth/2, 68, width-tipWidth-10)+113"
+          },
+          "y": {
+            "signal": "(scale('y',datum.val) > 172 ? scale('y',datum.val)-76 : scale('y',datum.val)+27)+12"
+          },
+          "y2": {
+            "signal": "(scale('y',datum.val) > 172 ? scale('y',datum.val)-76 : scale('y',datum.val)+27)+37"
+          },
+          "stroke": {
+            "value": "#ACCCC4"
+          },
+          "strokeOpacity": {
+            "value": 0.6
+          }
+        }
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "from": {
+        "data": "readout"
+      },
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "clamp(scale('x',datum.ix)-tipWidth/2, 68, width-tipWidth-10)+15"
+          },
+          "y": {
+            "signal": "(scale('y',datum.val) > 172 ? scale('y',datum.val)-76 : scale('y',datum.val)+27)+24.5"
+          },
+          "align": {
+            "value": "left"
+          },
+          "baseline": {
+            "value": "middle"
+          },
+          "text": {
+            "signal": "utcFormat(datum.dt,'%b %Y')"
+          },
+          "font": {
+            "value": "Segoe UI, Open Sans, sans-serif"
+          },
+          "fontSize": {
+            "value": 19
+          },
+          "fontWeight": {
+            "value": 500
+          },
+          "fill": {
+            "value": "#E4F0EC"
+          }
+        }
+      }
+    },
+    {
+      "type": "text",
+      "interactive": false,
+      "from": {
+        "data": "readout"
+      },
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "clamp(scale('x',datum.ix)-tipWidth/2, 68, width-tipWidth-10)+tipWidth-15"
+          },
+          "y": {
+            "signal": "(scale('y',datum.val) > 172 ? scale('y',datum.val)-76 : scale('y',datum.val)+27)+24.5"
+          },
+          "align": {
+            "value": "right"
+          },
+          "baseline": {
+            "value": "middle"
+          },
+          "text": {
+            "field": "readoutValue"
+          },
+          "font": {
+            "value": "Segoe UI, Open Sans, sans-serif"
+          },
+          "fontSize": {
+            "value": 21
+          },
+          "fontWeight": {
+            "value": 700
+          },
+          "fill": {
+            "value": "#FFFFFF"
+          }
+        }
+      }
+    },
+    {
+      "type": "rect",
+      "encode": {
+        "update": {
+          "x": {
+            "signal": "scale('x',datum.ix)-min(38,(width-127)/max(1,span)/2)"
+          },
+          "x2": {
+            "signal": "scale('x',datum.ix)+min(38,(width-127)/max(1,span)/2)"
+          },
+          "y": {
+            "value": 109
+          },
+          "y2": {
+            "signal": "height-52"
+          },
+          "fill": {
+            "value": "#405D59"
+          },
+          "fillOpacity": {
+            "value": 0
+          }
+        }
+      },
+      "from": {
+        "data": "points"
+      },
+      "name": "monthHit"
+    }
+  ]
+}

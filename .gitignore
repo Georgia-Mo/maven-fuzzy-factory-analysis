@@ -1,5 +1,7 @@
 # Local data files
-data/
+data/*
+!data/ab_test_summary.csv
+!data/Maven-AB-Comparison.csv
 
 # Jupyter temporary files
 .ipynb_checkpoints/
